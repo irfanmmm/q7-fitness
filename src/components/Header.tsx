@@ -5,21 +5,45 @@ import {
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
+  Image,
+  Pressable,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/Ionicons';
+import { wp } from '../utils/sizes';
+import { colors } from '../utils/colors';
+import { storage } from '../utils/storage';
+import { useNavigation } from '@react-navigation/native';
 
 const Header = ({ username }: { username: string }) => {
+  const navigation = useNavigation();
+  const handleLogout = () => {
+    storage.clearAll();
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Login' as never }],
+    });
+  };
   return (
     <View style={styles.container}>
       <View style={styles.leftSection}>
-        <Text style={styles.welcomeText}>Welcome,</Text>
         <Text style={styles.username}>{username}</Text>
       </View>
       <TouchableOpacity style={styles.notificationButton}>
-        <Icon name="notifications-outline" size={24} color="#000" />
-        <View style={styles.notificationBadge}>
-          <Text style={styles.badgeText}>2</Text>
-        </View>
+        <Pressable
+          onPress={handleLogout}
+          style={{
+            position: 'relative',
+          }}
+        >
+          <Image source={require('../assets/images/bg.png')} />
+          <Image
+            source={require('../assets/images/Notification.png')}
+            style={{
+              position: 'absolute',
+              top: wp(3),
+              left: wp(3),
+            }}
+          />
+        </Pressable>
       </TouchableOpacity>
     </View>
   );
@@ -30,24 +54,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    backgroundColor: '#fff',
+    paddingHorizontal: wp(6),
+    backgroundColor: colors.bg,
+    marginTop: wp(6),
   },
   leftSection: {
     flex: 1,
   },
-  welcomeText: {
-    fontSize: 14,
-    color: '#666',
-  },
   username: {
-    fontSize: 18,
+    fontSize: wp(6),
     fontWeight: 'bold',
-    color: '#000',
+    color: colors.text_white,
   },
   notificationButton: {
-    padding: 8,
+    // padding: 8,
     position: 'relative',
   },
   notificationBadge: {

@@ -1,0 +1,1 @@
+export const BASE_URL = "http://10.25.25.15:5000/api/"

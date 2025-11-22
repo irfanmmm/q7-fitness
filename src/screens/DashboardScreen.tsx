@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -6,18 +6,35 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  SafeAreaView,
   StatusBar,
+  FlatList,
+  InteractionManager,
+  Pressable,
 } from 'react-native';
 import Header from '../components/Header';
 import SearchBar from '../components/SearchBar';
-import VideoDetailBottomSheet from '../components/VideoDetail/VideoDetailBottomSheet';
+import BottomSheetComponent from '../components/BottomSheet';
+import BottomSheet from '@gorhom/bottom-sheet';
+import Subscription from './Subscription';
+import { colors } from '../utils/colors';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import MeetingCard from '../components/MeetingCard';
+import { wp } from '../utils/sizes';
+import VideoCard from '../components/VideoDetail/VideoCard';
+import VideoSheet from './VideoSheet';
+import { storage } from '../utils/storage';
+import { useFocusEffect } from '@react-navigation/native';
+import { decript } from '../utils/decript';
+import { useAxios } from '../hooks/useAxios';
 
-interface VideoItem {
+export interface VideoItem {
   id: string;
   title: string;
   duration: string;
-  thumbnail: string;
+  thumbnailUrl: string;
   category: string;
   description: string;
   videoUrl: string;
@@ -26,124 +43,177 @@ interface VideoItem {
   calories: string;
 }
 
-const sampleVideos: VideoItem[] = [
-  {
-    id: '1',
-    title: 'Full Body HIIT Workout',
-    duration: '30 min',
-    thumbnail: 'https://example.com/thumbnail1.jpg',
-    category: 'HIIT',
-    description: 'High-intensity interval training workout that targets your entire body. Perfect for burning calories and building strength.',
-    videoUrl: 'https://example.com/videos/hiit-workout.mp4',
-    instructor: 'Sarah Johnson',
-    level: 'Intermediate',
-    calories: '300',
-  },
-  {
-    id: '2',
-    title: 'Yoga for Beginners',
-    duration: '45 min',
-    thumbnail: 'https://example.com/thumbnail2.jpg',
-    category: 'Yoga',
-    description: 'A gentle introduction to basic yoga poses and breathing techniques. Great for improving flexibility and reducing stress.',
-    videoUrl: 'https://example.com/videos/yoga-beginners.mp4',
-    instructor: 'Michael Chen',
-    level: 'Beginner',
-    calories: '150',
-  },
-  // Add more sample videos
-];
-
 const DashboardScreen = () => {
-  const [selectedVideo, setSelectedVideo] = React.useState<VideoItem | null>(null);
-  const [isBottomSheetVisible, setIsBottomSheetVisible] = React.useState(false);
+  const insets = useSafeAreaInsets();
+  const bottomSheetRef = useRef<BottomSheet>(null);
+  const { fetchData } = useAxios();
+  const [selectedVideo, setSelectedVideo] = React.useState<VideoItem | null>(
+    null,
+  );
+  const [subscription, setSubscription] = React.useState(false);
+  const [puseVideio, stePuseVideio] = useState(false);
+  console.log(puseVideio, 'puseVideiopuseVideio');
+
+  const [catogorys, setCatogorys] = React.useState([]);
+  const [selectedCatogory, setSelectedCatogory] = React.useState();
+
+  const [videos, setVideos] = React.useState(null);
+  const [filteredVideos, setFilteredVideos] = React.useState([]);
 
   const handleSearch = (text: string) => {
-    // TODO: Implement search functionality
-    console.log('Searching:', text);
+    setSelectedCatogory({ index: 0 });
+
+    if (!text) {
+      setFilteredVideos([]); // empty = show all videos
+      return;
+    }
+
+    const filtered = videos.filter(video =>
+      video?.title?.toLowerCase().includes(text.toLowerCase()),
+    );
+
+    setFilteredVideos(filtered);
   };
 
-  const handleVideoPress = useCallback((video: VideoItem) => {
-    setSelectedVideo(video);
-    setIsBottomSheetVisible(true);
+  console.log(filteredVideos);
+  const handleVideoPress = useCallback((item?: VideoItem) => {
+    setSelectedVideo(item);
+    bottomSheetRef.current?.expand();
   }, []);
 
-  const handleCloseBottomSheet = useCallback(() => {
-    setIsBottomSheetVisible(false);
+  const handleVideoClosePress = useCallback(() => {
+    bottomSheetRef.current?.close();
   }, []);
 
-  console.log(selectedVideo)
+  const validateSubscription = () => {
+    const userData = storage.getString('user-data');
+    if (userData) {
+      const obj: any = JSON.parse(userData);
+      if (!obj?.isPlanActive) {
+        setSubscription(true); // trigger expansion later
+        bottomSheetRef.current?.expand();
+      } else {
+        setSubscription(false);
+        bottomSheetRef.current?.close();
+      }
+    }
+  };
+
+  const getContent = async (selection = null) => {
+    const response = await fetchData({
+      url: 'contents',
+    });
+
+    if (response?.contents && response?.contents?.length) {
+      if (selection) {
+        setVideos(
+          response?.contents?.filter(va => va.catogory?._id === selection),
+        );
+      } else {
+        setVideos(response?.contents);
+      }
+    }
+  };
+
+  const fetchHomeDatas = async () => {
+    const catoforyResponse = await fetchData({
+      url: 'categories/user',
+    });
+
+    // console.log(catoforyResponse)
+
+    if (catoforyResponse.length > 0) {
+      setCatogorys(catoforyResponse);
+      getContent();
+    }
+  };
+
+  const handleSelectCatogory = (item, index) => {
+    setSelectedCatogory({ ...item, index });
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      validateSubscription();
+      fetchHomeDatas();
+    }, []),
+  );
+
+  useEffect(() => {
+    getContent(selectedCatogory?._id);
+  }, [selectedCatogory]);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      <Header username="John" />
+    <SafeAreaView
+      style={[
+        styles.container,
+        { paddingTop: insets.top, paddingBottom: insets.bottom },
+      ]}
+    >
+      <Header username="Hi, Deborah" />
       <SearchBar onSearch={handleSearch} />
-      
-      <ScrollView style={styles.content}>
-        <View style={styles.startTrainingSection}>
-          <Text style={styles.sectionTitle}>Start Training</Text>
-          <TouchableOpacity style={styles.startButton}>
-            <Text style={styles.startButtonText}>Begin Workout</Text>
-          </TouchableOpacity>
-        </View>
+      <MeetingCard />
+      <FlatList
+        ListHeaderComponent={
+          <>
+            <FlatList
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              data={[{ name: 'All' }, ...catogorys]}
+              renderItem={({ item, index }) => (
+                <Pressable onPress={() => handleSelectCatogory(item, index)}>
+                  <Text
+                    style={[
+                      styles.filterCard,
+                      {
+                        backgroundColor:
+                          index === selectedCatogory?.index
+                            ? colors.purple_bg
+                            : colors.input_bg,
+                      },
+                    ]}
+                  >
+                    {item?.name}
+                  </Text>
+                </Pressable>
+              )}
+              keyExtractor={(_, index) => index.toString()}
+              style={{ marginBottom: wp(6) }}
+            />
+          </>
+        }
+        data={filteredVideos.length > 0 ? filteredVideos : videos}
+        renderItem={({ item }) => (
+          <VideoCard item={item} onPress={handleVideoPress} />
+        )}
+        keyExtractor={(_, index) => index.toString()}
+        numColumns={2}
+        columnWrapperStyle={{ justifyContent: 'space-between', gap: wp(6) }}
+        contentContainerStyle={{
+          paddingHorizontal: wp(6),
+          paddingBottom: wp(20),
+        }}
+      />
 
-        <Text style={styles.sectionTitle}>Featured Workouts</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.videosRow}>
-          {sampleVideos.map((video) => (
-            <TouchableOpacity 
-              key={video.id} 
-              style={styles.videoCard}
-              onPress={() => handleVideoPress(video)}
-            >
-              <View style={styles.thumbnailContainer}>
-                <Image
-                  source={{ uri: video.thumbnail }}
-                  style={styles.thumbnail}
-                  resizeMode="cover"
-                />
-                <View style={styles.durationBadge}>
-                  <Text style={styles.durationText}>{video.duration}</Text>
-                </View>
-              </View>
-              <Text style={styles.videoTitle}>{video.title}</Text>
-              <Text style={styles.videoCategory}>{video.category}</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
-        <Text style={styles.sectionTitle}>All Workouts</Text>
-        <View style={styles.videoGrid}>
-          {sampleVideos.map((video) => (
-            <TouchableOpacity 
-              key={video.id} 
-              style={styles.videoGridCard}
-              onPress={() => handleVideoPress(video)}
-            >
-              <View style={styles.thumbnailContainer}>
-                <Image
-                  source={{ uri: video.thumbnail }}
-                  style={styles.thumbnailGrid}
-                  resizeMode="cover"
-                />
-                <View style={styles.durationBadge}>
-                  <Text style={styles.durationText}>{video.duration}</Text>
-                </View>
-              </View>
-              <Text style={styles.videoTitleGrid}>{video.title}</Text>
-              <Text style={styles.videoCategoryGrid}>{video.category}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
-
-      {selectedVideo && (
-        <VideoDetailBottomSheet
-          isVisible={isBottomSheetVisible}
-          video={selectedVideo}
-          onClose={handleCloseBottomSheet}
+      <BottomSheetComponent
+        ref={bottomSheetRef}
+        isClosable={subscription ? false : true}
+        snapPoints={['97%']}
+        // onClosed={() => stePuseVideio(true)}
+        handleSheetChanges={index =>
+          index === -1 ? stePuseVideio(true) : stePuseVideio(false)
+        }
+      >
+        {/* {subscription ? (
+        <Subscription />
+      ) : ( */}
+        <VideoSheet
+          play={puseVideio}
+          onClose={handleVideoClosePress}
+          item={selectedVideo}
         />
-      )}
+        {/* )} */}
+      </BottomSheetComponent>
     </SafeAreaView>
   );
 };
@@ -151,7 +221,7 @@ const DashboardScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.bg,
   },
   content: {
     flex: 1,
@@ -247,6 +317,23 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#666',
     marginTop: 4,
+  },
+
+  // cards
+
+  filterCardConatiner: {
+    flexDirection: 'row',
+    // justifyContent: 'space-between',
+    paddingHorizontal: wp(6),
+    marginBottom: wp(6),
+  },
+  filterCard: {
+    color: colors.text_white,
+    fontSize: wp(4),
+    paddingVertical: wp(3),
+    paddingHorizontal: wp(8),
+    borderRadius: wp(20),
+    marginRight: wp(4),
   },
 });
 

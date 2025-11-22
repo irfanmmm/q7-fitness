@@ -5,71 +5,105 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
 } from 'react-native';
+import Input from '../components/Input';
+import { colors } from '../utils/colors';
+import { hp, wp } from '../utils/sizes';
+import Button from '../components/Button';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { useAxios } from '../hooks/useAxios';
+import { storage } from '../utils/storage';
+import { decript } from '../utils/decript';
 
-const LoginScreen = ({ navigation }: { navigation: any }) => {
-  const [loginType, setLoginType] = useState<'phone' | 'username'>('username');
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
+const LoginScreen = () => {
+  const navigation = useNavigation();
+  const { fetchData } = useAxios();
+  const [error, setError] = useState('');
+  const [input, setInput] = useState({
+    //  fullName: '',
+    mobile: '',
+    //  mobile: '',
+    password: '',
+  });
 
-  const handleLogin = () => {
-    // TODO: Implement login logic
-    navigation.navigate('Dashboard');
+  const handleLogin = async () => {
+    const hasEmpty = Object.values(input).some(value => value.trim() === '');
+
+    // if (hasEmpty) {
+    //   setError('Please fill all fields');
+    //   return;
+    // }
+
+    console.log(input, 'inputinput');
+    const response = await fetchData({
+      url: `auth/login`,
+      method: 'POST',
+      data:{
+        "email":"u1@example.com","password":"Pass123!"
+      }
+      // data: input.mobile.includes('@')
+      //   ? { email: input.mobile, password: input.password }
+      //   : { mobile: input.mobile, password: input.password },
+    });
+
+    if (response?.token) {
+      const dec = decript(response.token);
+      storage.set('user-data', JSON.stringify(dec));
+      storage.set('token', response.token);
+
+      //navigation.navigate("Dashboard")
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Dashboard' as never }],
+      });
+    }
+
+    console.log(response, 'wertyui');
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.title}>Welcome Back!</Text>
-        
-        <View style={styles.toggleContainer}>
-          <TouchableOpacity
-            style={[
-              styles.toggleButton,
-              loginType === 'username' && styles.activeToggle,
-            ]}
-            onPress={() => setLoginType('username')}
-          >
-            <Text style={styles.toggleText}>Username</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.toggleButton,
-              loginType === 'phone' && styles.activeToggle,
-            ]}
-            onPress={() => setLoginType('phone')}
-          >
-            <Text style={styles.toggleText}>Phone</Text>
-          </TouchableOpacity>
-        </View>
+        <Text style={styles.title}>Log In</Text>
 
-        <TextInput
-          style={styles.input}
-          placeholder={loginType === 'username' ? 'Username' : 'Phone Number'}
-          value={identifier}
-          onChangeText={setIdentifier}
-          keyboardType={loginType === 'phone' ? 'phone-pad' : 'default'}
+        <Input
+          placeholder="Phone / Email"
+          onChangeText={text => {
+            setInput(prev => ({ ...prev, mobile: text })), setError('');
+          }}
         />
-
-        <TextInput
-          style={styles.input}
+        <Input
           placeholder="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
+          onChangeText={text => {
+            setInput(prev => ({ ...prev, password: text })), setError('');
+          }}
         />
 
-        <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-          <Text style={styles.loginButtonText}>Login</Text>
-        </TouchableOpacity>
+        {error && (
+          <Text
+            style={{ fontSize: wp(4), color: '#FF3D00', marginBottom: wp(6) }}
+          >
+            {error}
+          </Text>
+        )}
+
+        <Button title="Login" onPress={handleLogin} />
+
+        {/* <TouchableOpacity
+          style={styles.forgotPassword}
+          onPress={() => navigation.navigate('Signup')}
+        >
+          <Text style={styles.signupText}>Forgot Password?</Text>
+        </TouchableOpacity> */}
 
         <TouchableOpacity
           style={styles.signupLink}
           onPress={() => navigation.navigate('Signup')}
         >
           <Text style={styles.signupText}>
-            Don't have an account? <Text style={styles.signupTextBold}>Sign up</Text>
+            Don't have an account?{' '}
+            <Text style={styles.signupTextBold}>Sign Up</Text>
           </Text>
         </TouchableOpacity>
       </View>
@@ -80,7 +114,7 @@ const LoginScreen = ({ navigation }: { navigation: any }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.bg,
   },
   content: {
     flex: 1,
@@ -88,67 +122,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 28,
+    fontSize: wp(10),
     fontWeight: 'bold',
-    marginBottom: 30,
+    marginBottom: wp(8),
     textAlign: 'center',
+    color: colors.purewhite,
   },
-  toggleContainer: {
-    flexDirection: 'row',
-    marginBottom: 20,
-    backgroundColor: '#f0f0f0',
-    borderRadius: 8,
-    padding: 4,
-  },
-  toggleButton: {
-    flex: 1,
-    padding: 10,
-    alignItems: 'center',
-    borderRadius: 6,
-  },
-  activeToggle: {
-    backgroundColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
-  },
+
   toggleText: {
     fontWeight: '600',
   },
-  input: {
-    backgroundColor: '#f5f5f5',
-    padding: 15,
-    borderRadius: 8,
-    marginBottom: 15,
-    fontSize: 16,
-  },
-  loginButton: {
-    backgroundColor: '#007AFF',
-    padding: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 10,
-  },
+
   loginButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
   },
   signupLink: {
-    marginTop: 20,
+    position: 'absolute',
+    bottom: hp(4),
+    left: wp(100 / 4),
     alignItems: 'center',
   },
+  forgotPassword: {
+    marginTop: wp(4),
+  },
   signupText: {
-    color: '#666',
-    fontSize: 14,
+    color: colors.text_white,
+    fontSize: wp(4),
+    textAlign: 'center',
   },
   signupTextBold: {
-    color: '#007AFF',
+    color: colors.purple_text,
     fontWeight: '600',
   },
 });

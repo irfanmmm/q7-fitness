@@ -6,69 +6,99 @@ import {
   TouchableOpacity,
   StyleSheet,
   SafeAreaView,
-  ScrollView,
 } from 'react-native';
+import Input from '../components/Input';
+import { colors } from '../utils/colors';
+import { hp, wp } from '../utils/sizes';
+import Button from '../components/Button';
+import { useAxios } from '../hooks/useAxios';
+import { storage } from '../utils/storage';
+import { useNavigation } from '@react-navigation/native';
 
-const SignupScreen = ({ navigation }: { navigation: any }) => {
-  const [username, setUsername] = useState('');
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+const SignupScreen = () => {
+  const navigation = useNavigation();
+  const { fetchData } = useAxios();
+  const [error, setError] = useState('');
+  const [input, setInput] = useState({
+    fullName: '',
+    email: '',
+    mobile: '',
+    password: '',
+  });
 
-  const handleSignup = () => {
-    // TODO: Implement signup logic
-    navigation.navigate('Dashboard');
+  const handleLogin = async () => {
+    const hasEmpty = Object.values(input).some(value => value.trim() === '');
+
+    if (hasEmpty) {
+      setError('Please fill all fields');
+      return;
+    }
+    const response = await fetchData({
+      url: `auth/signup`,
+      method: 'POST',
+      data: input,
+    });
+
+    if (response?.token) {
+      storage.set('user-data', response?.token);
+      navigation.navigate('Login' as never);
+    }
+
+    console.log(response, 'wertyui');
+
+    // navigation.navigate('Dashboard');
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Create Account</Text>
-
-        <TextInput
-          style={styles.input}
-          placeholder="Username"
-          value={username}
-          onChangeText={setUsername}
+      <View style={styles.content}>
+        <Text style={styles.title}>Sing Up</Text>
+        <Input
+          placeholder="Full Name"
+          value={input.fullName}
+          onChangeText={text => {
+            setInput(prev => ({ ...prev, fullName: text })), setError('');
+          }}
         />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Phone Number"
-          value={phone}
-          onChangeText={setPhone}
-          keyboardType="phone-pad"
+        <Input
+          placeholder="Email"
+          value={input.email}
+          onChangeText={text => {
+            setInput(prev => ({ ...prev, email: text })), setError('');
+          }}
         />
-
-        <TextInput
-          style={styles.input}
+        <Input
+          placeholder="Phone"
+          value={input.mobile}
+          onChangeText={text => {
+            setInput(prev => ({ ...prev, mobile: text })), setError('');
+          }}
+        />
+        <Input
           placeholder="Password"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
+          value={input.password}
+          onChangeText={text => {
+            setInput(prev => ({ ...prev, password: text })), setError('');
+          }}
         />
-
-        <TextInput
-          style={styles.input}
-          placeholder="Confirm Password"
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          secureTextEntry
-        />
-
-        <TouchableOpacity style={styles.signupButton} onPress={handleSignup}>
-          <Text style={styles.signupButtonText}>Sign Up</Text>
-        </TouchableOpacity>
-
+        {error && (
+          <Text
+            style={{ fontSize: wp(4), color: '#FF3D00', marginBottom: wp(6) }}
+          >
+            {error}
+          </Text>
+        )}
+        <Button title="Login" onPress={handleLogin} />
         <TouchableOpacity
-          style={styles.loginLink}
-          onPress={() => navigation.navigate('Login')}
+          style={styles.signupLink}
+          onPress={() => navigation.navigate('Login' as never)}
         >
-          <Text style={styles.loginText}>
-            Already have an account? <Text style={styles.loginTextBold}>Login</Text>
+          <Text style={styles.signupText}>
+            Do you have a account?{' '}
+            <Text style={styles.signupTextBold}>Login</Text>
           </Text>
         </TouchableOpacity>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 };
@@ -76,48 +106,46 @@ const SignupScreen = ({ navigation }: { navigation: any }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.bg,
   },
   content: {
-    flexGrow: 1,
+    flex: 1,
     padding: 20,
     justifyContent: 'center',
   },
   title: {
-    fontSize: 28,
+    fontSize: wp(10),
     fontWeight: 'bold',
-    marginBottom: 30,
+    marginBottom: wp(8),
     textAlign: 'center',
+    color: colors.purewhite,
   },
-  input: {
-    backgroundColor: '#f5f5f5',
-    padding: 15,
-    borderRadius: 8,
-    marginBottom: 15,
-    fontSize: 16,
+
+  toggleText: {
+    fontWeight: '600',
   },
-  signupButton: {
-    backgroundColor: '#007AFF',
-    padding: 15,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  signupButtonText: {
+
+  loginButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
   },
-  loginLink: {
-    marginTop: 20,
+  signupLink: {
+    position: 'absolute',
+    bottom: hp(4),
+    left: wp(100 / 4),
     alignItems: 'center',
   },
-  loginText: {
-    color: '#666',
-    fontSize: 14,
+  forgotPassword: {
+    marginTop: wp(4),
   },
-  loginTextBold: {
-    color: '#007AFF',
+  signupText: {
+    color: colors.text_white,
+    fontSize: wp(4),
+    textAlign: 'center',
+  },
+  signupTextBold: {
+    color: colors.purple_text,
     fontWeight: '600',
   },
 });
