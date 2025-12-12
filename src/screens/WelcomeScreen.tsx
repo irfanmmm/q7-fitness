@@ -1,20 +1,33 @@
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import React from 'react';
 import { colors } from '../utils/colors';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import Button from '../components/Button';
 import { hp, wp } from '../utils/sizes';
 import { useNavigation } from '@react-navigation/native';
+import { gallery } from '../utils/gallery';
 
 const WelcomeScreen = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  console.log(gallery());
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <View
+      style={[styles.container, { paddingTop: insets.top }]}
+      // edges={['top', 'bottom']}
+    >
       <View style={styles.topConatiner}>
-        <Image source={require('../assets/images/Vector.png')} />
+        <Image
+          source={gallery()}
+          style={{ width: '100%', height: '100%' }}
+          resizeMode="cover"
+        />
       </View>
-      <View style={styles.bottomConatiner}>
+      <View style={[styles.bottomConatiner, { paddingBottom: insets.bottom }]}>
         <Text style={styles.title}>{'Welcome\nto FitooZone'}</Text>
         <Text style={styles.diescription}>
           FitooZone has workouts on demand that you can find based on how much
@@ -34,7 +47,7 @@ const WelcomeScreen = () => {
           </Text>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -47,18 +60,21 @@ const styles = StyleSheet.create({
   },
   topConatiner: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: colors.input_bg,
+    // justifyContent: 'center',
+    // alignItems: 'center',
+    // backgroundColor: colors.input_bg,
+    // width:wp(100),
+    // height:wp(100)
   },
   bottomConatiner: {
-    flex: 1.1,
+    flex: 1,
     backgroundColor: 'black',
     borderTopEndRadius: wp(4),
     borderTopStartRadius: wp(4),
-    position: 'relative',
-    top: -wp(2),
+    // position: 'relative',
+    // top: -wp(2),
     justifyContent: 'center',
+    alignSelf: 'flex-end',
     // alignItems: 'center',
     paddingHorizontal: wp(6),
   },

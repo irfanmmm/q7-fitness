@@ -10,6 +10,7 @@ import {
   FlatList,
   InteractionManager,
   Pressable,
+  ActivityIndicator,
 } from 'react-native';
 import Header from '../components/Header';
 import SearchBar from '../components/SearchBar';
@@ -26,9 +27,10 @@ import { wp } from '../utils/sizes';
 import VideoCard from '../components/VideoDetail/VideoCard';
 import VideoSheet from './VideoSheet';
 import { storage } from '../utils/storage';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { decript } from '../utils/decript';
 import { useAxios } from '../hooks/useAxios';
+import { debounce } from '../utils/debounce';
 
 export interface VideoItem {
   id: string;
@@ -44,9 +46,10 @@ export interface VideoItem {
 }
 
 const DashboardScreen = () => {
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const bottomSheetRef = useRef<BottomSheet>(null);
-  const { fetchData } = useAxios();
+  const { fetchData, loading } = useAxios();
   const [selectedVideo, setSelectedVideo] = React.useState<VideoItem | null>(
     null,
   );
@@ -55,27 +58,26 @@ const DashboardScreen = () => {
   console.log(puseVideio, 'puseVideiopuseVideio');
 
   const [catogorys, setCatogorys] = React.useState([]);
-  const [selectedCatogory, setSelectedCatogory] = React.useState();
+  const [selectedCatogory, setSelectedCatogory] = React.useState<any>();
 
-  const [videos, setVideos] = React.useState(null);
+  const [videos, setVideos] = React.useState<[]>();
   const [filteredVideos, setFilteredVideos] = React.useState([]);
 
-  const handleSearch = (text: string) => {
+  const handleSearch = debounce((text: string) => {
     setSelectedCatogory({ index: 0 });
 
     if (!text) {
-      setFilteredVideos([]); // empty = show all videos
+      setFilteredVideos([]);
       return;
     }
 
-    const filtered = videos.filter(video =>
+    const filtered = videos?.filter(video =>
       video?.title?.toLowerCase().includes(text.toLowerCase()),
     );
 
     setFilteredVideos(filtered);
-  };
+  }, 500);
 
-  console.log(filteredVideos);
   const handleVideoPress = useCallback((item?: VideoItem) => {
     setSelectedVideo(item);
     bottomSheetRef.current?.expand();
@@ -85,17 +87,43 @@ const DashboardScreen = () => {
     bottomSheetRef.current?.close();
   }, []);
 
-  const validateSubscription = () => {
+  const validateSubscription = async () => {
     const userData = storage.getString('user-data');
     if (userData) {
       const obj: any = JSON.parse(userData);
-      if (!obj?.isPlanActive) {
-        setSubscription(true); // trigger expansion later
+      const isActive = obj?.isPlanActive === true;
+      const status = obj?.paymentStatus || 'NO_PAYMENT';
+      console.log(status, 'status');
+      const message = obj?.paymentMessage || 'Pending for approval';
+      if (!isActive) {
+        // NO PAYMENT → open bottom sheet
+        console.log(status === 'NO_PAYMENT' || status === 'NONE' || !status);
+        if (status === 'NO_PAYMENT' || status === 'NONE' || !status) {
+          setSubscription(true);
+          await new Promise(resolve => setTimeout(resolve, 800));
+          bottomSheetRef.current?.expand();
+          return;
+        }
+
+        // PAYMENT PENDING OR REJECTED → go to status screen
+        if (status === 'PENDING' || status === 'REJECTED') {
+          navigation.navigate('RecieptScreen', {
+            status,
+            message,
+          });
+          return;
+        }
+
+        // ANY UNKNOWN STATUS → fallback to opening bottom sheet
+        setSubscription(true);
+        await new Promise(resolve => setTimeout(resolve, 800));
         bottomSheetRef.current?.expand();
-      } else {
-        setSubscription(false);
-        bottomSheetRef.current?.close();
+        return;
       }
+
+      // If ACTIVE → close bottom sheet
+      setSubscription(false);
+      bottomSheetRef.current?.close();
     }
   };
 
@@ -106,8 +134,9 @@ const DashboardScreen = () => {
 
     if (response?.contents && response?.contents?.length) {
       if (selection) {
+        console.log(response?.contents);
         setVideos(
-          response?.contents?.filter(va => va.catogory?._id === selection),
+          response?.contents?.filter(va => va.category?._id === selection),
         );
       } else {
         setVideos(response?.contents);
@@ -119,9 +148,6 @@ const DashboardScreen = () => {
     const catoforyResponse = await fetchData({
       url: 'categories/user',
     });
-
-    // console.log(catoforyResponse)
-
     if (catoforyResponse.length > 0) {
       setCatogorys(catoforyResponse);
       getContent();
@@ -140,17 +166,27 @@ const DashboardScreen = () => {
   );
 
   useEffect(() => {
+    console.log(
+      selectedCatogory?._id,
+      'selectedCatogory?._idselectedCatogory?._id',
+    );
     getContent(selectedCatogory?._id);
   }, [selectedCatogory]);
 
   return (
-    <SafeAreaView
+    <View
+      // edges={['top', 'bottom']}
       style={[
         styles.container,
         { paddingTop: insets.top, paddingBottom: insets.bottom },
       ]}
     >
-      <Header username="Hi, Deborah" />
+      <Header
+        username={`Hi, ${
+          JSON.parse(storage.getString('user-data'))?.email?.split('@')?.[0] ??
+          'User name'
+        }`}
+      />
       <SearchBar onSearch={handleSearch} />
       <MeetingCard />
       <FlatList
@@ -194,6 +230,11 @@ const DashboardScreen = () => {
           paddingBottom: wp(20),
         }}
       />
+      {loading && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" />
+        </View>
+      )}
 
       <BottomSheetComponent
         ref={bottomSheetRef}
@@ -204,17 +245,18 @@ const DashboardScreen = () => {
           index === -1 ? stePuseVideio(true) : stePuseVideio(false)
         }
       >
-        {/* {subscription ? (
-        <Subscription />
-      ) : ( */}
-        <VideoSheet
-          play={puseVideio}
-          onClose={handleVideoClosePress}
-          item={selectedVideo}
-        />
-        {/* )} */}
+        {storage.getString('user-data') &&
+        !JSON.parse(storage.getString('user-data'))?.isPlanActive ? (
+          <Subscription />
+        ) : (
+          <VideoSheet
+            play={puseVideio}
+            onClose={handleVideoClosePress}
+            item={selectedVideo}
+          />
+        )}
       </BottomSheetComponent>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -334,6 +376,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: wp(8),
     borderRadius: wp(20),
     marginRight: wp(4),
+  },
+  loadingOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 999,
   },
 });
 

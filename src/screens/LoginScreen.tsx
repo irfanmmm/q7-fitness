@@ -18,7 +18,7 @@ import { decript } from '../utils/decript';
 
 const LoginScreen = () => {
   const navigation = useNavigation();
-  const { fetchData } = useAxios();
+  const { fetchData, loading } = useAxios();
   const [error, setError] = useState('');
   const [input, setInput] = useState({
     //  fullName: '',
@@ -39,12 +39,9 @@ const LoginScreen = () => {
     const response = await fetchData({
       url: `auth/login`,
       method: 'POST',
-      data:{
-        "email":"u1@example.com","password":"Pass123!"
-      }
-      // data: input.mobile.includes('@')
-      //   ? { email: input.mobile, password: input.password }
-      //   : { mobile: input.mobile, password: input.password },
+      data: input.mobile.includes('@')
+        ? { email: input.mobile, password: input.password }
+        : { mobile: input.mobile, password: input.password },
     });
 
     if (response?.token) {
@@ -69,26 +66,28 @@ const LoginScreen = () => {
 
         <Input
           placeholder="Phone / Email"
+          error={error}
           onChangeText={text => {
             setInput(prev => ({ ...prev, mobile: text })), setError('');
           }}
         />
         <Input
           placeholder="Password"
+          error={error}
           onChangeText={text => {
             setInput(prev => ({ ...prev, password: text })), setError('');
           }}
         />
 
-        {error && (
+        {/* {error && (
           <Text
             style={{ fontSize: wp(4), color: '#FF3D00', marginBottom: wp(6) }}
           >
             {error}
           </Text>
-        )}
+        )} */}
 
-        <Button title="Login" onPress={handleLogin} />
+        <Button disabled={loading} title={!loading ? "Login" : "Loading..."} onPress={!loading ? handleLogin : ()=>{}} />
 
         {/* <TouchableOpacity
           style={styles.forgotPassword}
@@ -99,6 +98,7 @@ const LoginScreen = () => {
 
         <TouchableOpacity
           style={styles.signupLink}
+
           onPress={() => navigation.navigate('Signup')}
         >
           <Text style={styles.signupText}>

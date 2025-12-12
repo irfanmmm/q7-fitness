@@ -12,6 +12,7 @@ import { wp } from '../utils/sizes';
 import { colors } from '../utils/colors';
 import { storage } from '../utils/storage';
 import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/MaterialIcons';
 
 const Header = ({ username }: { username: string }) => {
   const navigation = useNavigation();
@@ -27,23 +28,11 @@ const Header = ({ username }: { username: string }) => {
       <View style={styles.leftSection}>
         <Text style={styles.username}>{username}</Text>
       </View>
-      <TouchableOpacity style={styles.notificationButton}>
-        <Pressable
-          onPress={handleLogout}
-          style={{
-            position: 'relative',
-          }}
-        >
-          <Image source={require('../assets/images/bg.png')} />
-          <Image
-            source={require('../assets/images/Notification.png')}
-            style={{
-              position: 'absolute',
-              top: wp(3),
-              left: wp(3),
-            }}
-          />
-        </Pressable>
+      <TouchableOpacity
+        style={styles.notificationButton}
+        onPress={handleLogout}
+      >
+        <Icon name="logout" size={wp(6)} color={colors.text_white} />
       </TouchableOpacity>
     </View>
   );
@@ -56,7 +45,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: wp(6),
     backgroundColor: colors.bg,
-    marginTop: wp(6),
+    // marginTop: wp(6),
   },
   leftSection: {
     flex: 1,

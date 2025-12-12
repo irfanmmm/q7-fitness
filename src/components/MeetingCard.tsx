@@ -55,14 +55,19 @@ const MeetingCard = () => {
       </View>
       <View
         style={{
-          width: '38%',
+          width: wp(20),
+          height:wp(20),
           justifyContent: 'flex-end',
           alignItems: 'flex-end',
         }}
       >
         <Image
           resizeMode="cover"
-          source={require('../assets/images/Vector.png')}
+          style={{
+            width:"100%",
+            height:"100%"
+          }}
+          source={require('../assets/images/video-call.png')}
         />
       </View>
     </LinearGradient>

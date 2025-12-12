@@ -14,10 +14,11 @@ import Button from '../components/Button';
 import { useAxios } from '../hooks/useAxios';
 import { storage } from '../utils/storage';
 import { useNavigation } from '@react-navigation/native';
+import { decript } from '../utils/decript';
 
 const SignupScreen = () => {
   const navigation = useNavigation();
-  const { fetchData } = useAxios();
+  const { fetchData, loading } = useAxios();
   const [error, setError] = useState('');
   const [input, setInput] = useState({
     fullName: '',
@@ -33,6 +34,8 @@ const SignupScreen = () => {
       setError('Please fill all fields');
       return;
     }
+
+    console.log(input);
     const response = await fetchData({
       url: `auth/signup`,
       method: 'POST',
@@ -40,8 +43,12 @@ const SignupScreen = () => {
     });
 
     if (response?.token) {
-      storage.set('user-data', response?.token);
-      navigation.navigate('Login' as never);
+      const dec = decript(response.token);
+      storage.set('user-data', JSON.stringify(dec));
+      storage.set('token', response.token);
+      // navigation.navigate('Login' as never);
+    } else {
+      setError(response?.msg);
     }
 
     console.log(response, 'wertyui');
@@ -88,7 +95,11 @@ const SignupScreen = () => {
             {error}
           </Text>
         )}
-        <Button title="Login" onPress={handleLogin} />
+        <Button
+          disabled={loading}
+          title={!loading ? 'Sign up' : 'Loading...'}
+          onPress={!loading ? handleLogin : () => {}}
+        />
         <TouchableOpacity
           style={styles.signupLink}
           onPress={() => navigation.navigate('Login' as never)}

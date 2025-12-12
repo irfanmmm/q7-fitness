@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 12,
     marginHorizontal: wp(6),
-    marginVertical: 10,
+    marginTop: wp(6),
   },
   icon: {
     marginRight: 8,

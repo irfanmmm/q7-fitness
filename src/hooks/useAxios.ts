@@ -1,56 +1,52 @@
 import { BASE_URL } from '../utils/baseurl';
-// import axios, { AxiosRequestConfig } from './../../node_modules/axios/index.d';
-import axios, { AxiosRequestConfig } from 'axios';
+import axios, { AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
 import { useEffect, useState } from 'react';
 import { storage } from '../utils/storage';
-export const useAxios = (defultconfig?: AxiosRequestConfig) => {
+
+export const useAxios = (defaultConfig?: AxiosRequestConfig) => {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-  const [data, seData] = useState(null);
+  const [error, setError] = useState<any>(null);
+  const [data, setData] = useState(null);
 
   useEffect(() => {
-    axios.interceptors.request.use(
-      async (req: any) => {
+    const interceptor = axios.interceptors.request.use(
+      async (req: InternalAxiosRequestConfig<any>) => {
         const token = storage.getString('token');
         if (token) {
           req.headers = {
             ...req.headers,
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
+            'x-auth-token': token, // ✅ correct way (NO req.headers.set)
           };
         }
         return req;
       },
-      error => {
-        return Promise.reject(error);
-      },
+      err => Promise.reject(err),
     );
+
+    return () => axios.interceptors.request.eject(interceptor);
   }, []);
 
   const fetchData = async (config: AxiosRequestConfig) => {
     try {
       setLoading(true);
+
       const response = await axios({
+        ...defaultConfig,
         ...config,
-        ...defultconfig,
         url: `${BASE_URL}${config.url}`,
+        headers: {
+          ...config.headers,
+        },
       });
-      seData(response.data);
+      setData(response.data);
       return response.data;
-    } catch (error) {
-      console.log(error.message, `${BASE_URL}${config.url}`);
-      setError(error);
-      return error;
+    } catch (err: any) {
+      setError(err);
+      return err;
     } finally {
       setLoading(false);
     }
   };
 
-  return {
-    fetchData,
-    data,
-    loading,
-    error,
-  };
+  return { fetchData, data, loading, error };
 };

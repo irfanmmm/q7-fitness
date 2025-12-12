@@ -1,10 +1,11 @@
 import {
   Alert,
   Image,
-  Linking,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import React, { useEffect, useState } from 'react';
@@ -13,17 +14,41 @@ import LinearGradient from 'react-native-linear-gradient';
 import Button from '../components/Button';
 import { colors } from '../utils/colors';
 import { useAxios } from '../hooks/useAxios';
-import { checkApps, checkPaymentApps, getAllApps } from '../utils/validategp';
+import { pick } from '@react-native-documents/picker';
+import { useNavigation } from '@react-navigation/native';
+import Icon from 'react-native-vector-icons/MaterialIcons';
+import Clipboard from '@react-native-clipboard/clipboard';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
+import { gallery } from '../utils/gallery';
+import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 
 const Subscription = () => {
+  const navigation = useNavigation();
+  const opacity = useSharedValue(0);
+  const translateY = useSharedValue(20);
   const [plans, setPlans] = useState<any>();
+  const [selectedPlan, setSelectedPlan] = useState<any>(null);
 
-  const { fetchData } = useAxios();
+  const [copied, setCopied] = useState(false);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  const { fetchData, loading } = useAxios();
 
   const fetchPlans = async () => {
     const response = await fetchData({
       url: 'payments/plans',
     });
+
+    console.log(response, 'responseresponse');
 
     if (response.plans) {
       setPlans(response);
@@ -31,45 +56,69 @@ const Subscription = () => {
     console.log(response);
   };
 
-  const handlePayment = async item => {
+  const handlePayment = async () => {
     try {
-      const valid = await checkPaymentApps();
-      if (!valid) {
-        Alert.alert(
-          'No UPI app installed',
-          'Install GPay / PhonePe / Paytm to continue.',
-        );
-        return;
+      const [documents] = await pick({
+        mode: 'import',
+        presentationStyle: 'pageSheet',
+        allowMultiSelection: false,
+      });
+
+      if (!documents) return;
+
+      const file = documents;
+
+      const extAllowed = /\.(png|jpg|jpeg|gif|doc|docx)$/i;
+      if (!extAllowed.test(file?.name)) {
+        return Alert.alert('Only image or doc files allowed!');
+      }
+      const uploadedFile = {
+        uri: file.uri,
+        name: file.name,
+        type: file.type || 'application/octet-stream',
+      };
+
+      console.log(uploadedFile);
+
+      const formData = new FormData();
+      formData.append('planId', selectedPlan?._id);
+      formData.append('screenshot', uploadedFile);
+
+      const response = await fetchData({
+        url: 'payments/submit-proof',
+        method: 'POST',
+        data: formData,
+        headers: {
+          'Content-Type': 'multipart/form-data', // REQUIRED
+        },
+      });
+
+      if (response?.success) {
+        navigation.navigate('RecieptScreen', {
+          message: response?.message,
+          status: response?.status,
+        });
       }
 
-      const amount = Number(item?.price || 0).toFixed(2);
-
-      const payeeVpa = 'Q671533963@ybl'; // receiver UPI ID
-      const payeeName = 'UNESS BABU P'; // EXACT bank‑registered name
-
-      const params = [
-        `pa=${encodeURIComponent(payeeVpa)}`,
-        `pn=${encodeURIComponent(payeeName)}`, // name is mandatory here
-        `am=${encodeURIComponent(amount)}`,
-        'cu=INR',
-        `tn=${encodeURIComponent('Payment for Order')}`,
-      ];
-
-      const upiUrl = `upi://pay?${params.join('&')}`;
-
-      const supported = await Linking.canOpenURL(upiUrl);
-      if (supported) {
-        await Linking.openURL(upiUrl);
-      } else {
-        Alert.alert(
-          'No UPI app installed',
-          'Install GPay / PhonePe / Paytm to continue.',
-        );
-      }
+      console.log(documents);
     } catch (error) {
-      console.log(error);
-      Alert.alert('Error', 'Unable to open payment');
+      console.log(error, 'error----');
     }
+  };
+
+  const copyToClipboard = async (value: string) => {
+    Clipboard.setString(value); // actually copy
+
+    // show the toast
+    opacity.value = withTiming(1, { duration: 200 });
+    translateY.value = withTiming(10, { duration: 200 });
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
+    // Fade OUT after 1.5 sec
+    const delay = 1500;
+    opacity.value = withDelay(delay, withTiming(0, { duration: 300 }));
+    translateY.value = withDelay(delay, withTiming(-10, { duration: 300 })); // move up while fading
   };
 
   useEffect(() => {
@@ -80,9 +129,10 @@ const Subscription = () => {
       <Image
         style={{
           width: '100%',
-          height: hp(30),
+          height: hp(32),
         }}
-        source={require('../assets/images/defult-bg.png')}
+        resizeMode="stretch"
+        source={gallery()}
       />
       <View style={styles.sub_conatiner}>
         <Text style={styles.title}>Millions of Users’ Choice</Text>
@@ -90,90 +140,63 @@ const Subscription = () => {
           We believe that our app should inspire you to be the best version of
           yourself
         </Text>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginTop: wp(4),
-            gap: wp(2),
-          }}
-        >
-          <Image source={require('../assets/images/Tick Square.png')} />
-          <Text style={styles.subtitle}>
-            Professional videos with coatches{' '}
-          </Text>
+        x
+        <View style={{ position: 'relative' }}>
+          <View style={styles.uipContainer}>
+            <Text style={styles.subtitle}>UPI ID: {plans?.upi?.id}</Text>
+            <TouchableOpacity onPress={() => copyToClipboard(plans?.upi?.id)}>
+              <Icon name="content-copy" size={22} color={colors.text_white} />
+            </TouchableOpacity>
+          </View>
+          <Animated.View style={[styles.copyTextConatiner, animatedStyle]}>
+            <Text style={styles.copyOutPutText}>Copyed</Text>
+          </Animated.View>
+          <View style={styles.uipContainer}>
+            <Text style={styles.subtitle}>Phone No: {plans?.upi?.phone}</Text>
+            <TouchableOpacity
+              onPress={() => copyToClipboard(plans?.upi?.phone)}
+            >
+              <Icon name="content-copy" size={22} color={colors.text_white} />
+            </TouchableOpacity>
+          </View>
         </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginTop: wp(4),
-            gap: wp(2),
-          }}
+        <BottomSheetScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.planParantContainer}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ flexGrow: 1 }}
+          gestureEnabled={false}
         >
-          <Image source={require('../assets/images/Tick Square.png')} />
-          <Text style={styles.subtitle}>Over 100 ready-made workouts </Text>
-        </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginTop: wp(4),
-            gap: wp(2),
-          }}
-        >
-          <Image source={require('../assets/images/Tick Square.png')} />
-          <Text style={styles.subtitle}>
-            Create your personal training plan{' '}
-          </Text>
-        </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginTop: wp(4),
-            gap: wp(2),
-          }}
-        >
-          <Image source={require('../assets/images/Tick Square.png')} />
-          <Text style={styles.subtitle}>Without advertising </Text>
-        </View>
-
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: wp(6),
-          }}
-        >
-          {plans?.plans?.map(va => (
+          {plans?.plans?.map((va: any) => (
             <LinearGradient
               colors={['#786CFF', '#5AC8FA']}
-              // locations={[0.5, 0.5]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
-              style={styles.planConatiner}
+              style={[
+                styles.planConatiner,
+                selectedPlan?._id === va?._id && {
+                  borderWidth: 3,
+                  borderColor: colors.purple_text,
+                },
+              ]}
             >
-              <Pressable onPress={() => handlePayment(va)}>
+              <Pressable onPress={() => setSelectedPlan(va)}>
                 <Text style={styles.planheadding}>{va?.name}</Text>
                 <Text style={styles.planamount}>{va?.price} ₹</Text>
               </Pressable>
             </LinearGradient>
           ))}
-          {/* <LinearGradient
-            colors={['#786CFF', '#5AC8FA']}
-            // locations={[0.5, 0.5]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.planConatiner}
-          >
-            <Text style={styles.planheadding}>Monthly</Text>
-            <Text style={styles.planamount}>5,99$ </Text>
-            <Text style={styles.planduration}>per month</Text>
-          </LinearGradient> */}
-        </View>
-        <Button title="Continue" onPress={() => {}} />
+        </BottomSheetScrollView>
+        {selectedPlan && (
+          <Button
+            touchSoundDisabled
+            disabled={loading}
+            title={!loading ? 'Upload your reciept' : 'Uploading...'}
+            onPress={!loading ? handlePayment : () => {}}
+          />
+        )}
         <Text style={styles.tailtext}>
           Eget nunc scelerisque viverra mauris in aliquam sem fringilla{' '}
         </Text>
@@ -206,10 +229,11 @@ const styles = StyleSheet.create({
   },
   planConatiner: {
     backgroundColor: '#786CFF',
-    width: '48%',
+    width: wp(40),
     borderRadius: wp(2),
-    padding: wp(6),
+    padding: wp(3),
     marginTop: wp(4),
+    marginRight: wp(4),
   },
   planheadding: {
     fontSize: wp(5),
@@ -233,5 +257,36 @@ const styles = StyleSheet.create({
     color: colors.text_white,
     textAlign: 'center',
     marginTop: wp(4),
+  },
+  uipContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+
+    marginTop: wp(4),
+    gap: wp(2),
+    backgroundColor: colors.input_bg,
+    padding: wp(2),
+    borderRadius: wp(2),
+  },
+
+  planParantContainer: {
+    // flexDirection: 'row',
+    // alignItems: 'center',
+    // justifyContent: 'space-between',
+    marginBottom: wp(6),
+    maxHeight: wp(30),
+    flex: 1,
+  },
+  copyTextConatiner: {
+    alignSelf: 'center',
+    backgroundColor: colors.input_bg,
+    padding: wp(2),
+    borderRadius: wp(2),
+    position: 'absolute',
+    top: -wp(8), // above the UPI row
+  },
+  copyOutPutText: {
+    color: colors.text_white,
   },
 });
