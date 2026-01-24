@@ -31,6 +31,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { decript } from '../utils/decript';
 import { useAxios } from '../hooks/useAxios';
 import { debounce } from '../utils/debounce';
+import Button from '../components/Button';
 
 export interface VideoItem {
   id: string;
@@ -79,8 +80,9 @@ const DashboardScreen = () => {
   }, 500);
 
   const handleVideoPress = useCallback((item?: VideoItem) => {
-    setSelectedVideo(item);
-    bottomSheetRef.current?.expand();
+    navigation.navigate('Video', {
+      item: item,
+    });
   }, []);
 
   const handleVideoClosePress = useCallback(() => {
@@ -166,58 +168,28 @@ const DashboardScreen = () => {
   );
 
   useEffect(() => {
-    console.log(
-      selectedCatogory?._id,
-      'selectedCatogory?._idselectedCatogory?._id',
-    );
     getContent(selectedCatogory?._id);
   }, [selectedCatogory]);
 
+  const StickyHeader = () => {
+    return (
+      <View style={{ backgroundColor: colors.bg }}>
+        <Header
+          username={`Hi, ${
+            JSON.parse(storage.getString('user-data'))?.email?.split(
+              '@',
+            )?.[0] ?? 'User name'
+          }`}
+        />
+        <SearchBar onSearch={handleSearch} />
+        <MeetingCard />
+      </View>
+    );
+  };
+
   return (
-    <View
-      // edges={['top', 'bottom']}
-      style={[
-        styles.container,
-        { paddingTop: insets.top, paddingBottom: insets.bottom },
-      ]}
-    >
-      <Header
-        username={`Hi, ${
-          JSON.parse(storage.getString('user-data'))?.email?.split('@')?.[0] ??
-          'User name'
-        }`}
-      />
-      <SearchBar onSearch={handleSearch} />
-      <MeetingCard />
+    <View style={[styles.container, { paddingTop: insets.top + 20 }]}>
       <FlatList
-        ListHeaderComponent={
-          <>
-            <FlatList
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              data={[{ name: 'All' }, ...catogorys]}
-              renderItem={({ item, index }) => (
-                <Pressable onPress={() => handleSelectCatogory(item, index)}>
-                  <Text
-                    style={[
-                      styles.filterCard,
-                      {
-                        backgroundColor:
-                          index === selectedCatogory?.index
-                            ? colors.purple_bg
-                            : colors.input_bg,
-                      },
-                    ]}
-                  >
-                    {item?.name}
-                  </Text>
-                </Pressable>
-              )}
-              keyExtractor={(_, index) => index.toString()}
-              style={{ marginBottom: wp(6) }}
-            />
-          </>
-        }
         data={filteredVideos.length > 0 ? filteredVideos : videos}
         renderItem={({ item }) => (
           <VideoCard item={item} onPress={handleVideoPress} />
@@ -227,9 +199,16 @@ const DashboardScreen = () => {
         columnWrapperStyle={{ justifyContent: 'space-between', gap: wp(6) }}
         contentContainerStyle={{
           paddingHorizontal: wp(6),
-          paddingBottom: wp(20),
+          paddingBottom: wp(10),
         }}
+        ListHeaderComponent={
+          <>
+            <StickyHeader />
+          </>
+        }
+        stickyHeaderIndices={[0]} // 👈 Sticky Header Index
       />
+
       {loading && (
         <View style={styles.loadingOverlay}>
           <ActivityIndicator size="large" />
@@ -264,6 +243,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
+    paddingTop: 20,
   },
   content: {
     flex: 1,

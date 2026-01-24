@@ -1,9 +1,12 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import React from 'react';
+import { Image, Pressable, StyleSheet, Text, View,Animated } from 'react-native';
+import React, { useRef } from 'react';
 import { wp } from '../../utils/sizes';
 import { colors } from '../../utils/colors';
 import { VideoItem } from '../../screens/DashboardScreen';
+// import Animated from 'react-native-reanimated';
 
+
+const AnimatedPerssable = Animated.createAnimatedComponent(Pressable)
 const VideoCard = ({
   item,
   onPress,
@@ -11,9 +14,28 @@ const VideoCard = ({
   item: VideoItem;
   onPress: (item: VideoItem) => void;
 }) => {
-  console.log(item?.url);
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = ()=>{
+        Animated.spring(scaleAnim, {
+          toValue: 0.95,
+          useNativeDriver: true,
+          speed: 40,
+          bounciness: 0,
+        }).start();
+  }
+  const handlePressOut = ()=>{
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          useNativeDriver: true,
+          speed: 40,
+          bounciness: 0,
+        }).start();
+  }
+
   return (
-    <Pressable style={styles.conatiner} onPress={() => onPress(item)}>
+    <AnimatedPerssable style={[styles.conatiner,{ transform: [{ scale: scaleAnim }] }]} onPress={() => onPress(item)} onPressIn={handlePressIn}
+      onPressOut={handlePressOut}>
       <View style={styles.imageConatiner}>
         <Image
           resizeMode="cover"
@@ -26,7 +48,7 @@ const VideoCard = ({
       <Text style={styles.discription}>
         {item.level} <Text style={styles.duartion}></Text>
       </Text>
-    </Pressable>
+    </AnimatedPerssable>
   );
 };
 

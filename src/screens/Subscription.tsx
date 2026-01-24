@@ -229,11 +229,12 @@ const styles = StyleSheet.create({
   },
   planConatiner: {
     backgroundColor: '#786CFF',
-    width: wp(40),
+    width: wp(50) - wp(4) - wp(2),
     borderRadius: wp(2),
     padding: wp(3),
     marginTop: wp(4),
     marginRight: wp(4),
+    // flex:1,
   },
   planheadding: {
     fontSize: wp(5),

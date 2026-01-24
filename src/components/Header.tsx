@@ -23,6 +23,8 @@ const Header = ({ username }: { username: string }) => {
       routes: [{ name: 'Login' as never }],
     });
   };
+
+  console.log(username,'usernameusernameusernameusernameusername')
   return (
     <View style={styles.container}>
       <View style={styles.leftSection}>

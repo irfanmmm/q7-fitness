@@ -1,11 +1,12 @@
 import {
   Image,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
-import React from 'react';
+import React, { useCallback, useState } from 'react';
 import { colors } from '../utils/colors';
 import { wp } from '../utils/sizes';
 import VideoSection from '../components/VideoDetail/VideoSection';
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import RenderHTML from 'react-native-render-html';
 import Button from '../components/Button';
+import { useFocusEffect } from '@react-navigation/native';
 
 interface Props {
   onClose: () => void;
@@ -23,11 +25,31 @@ interface Props {
 const VideoSheet = (props: Props) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const [play, setPlay] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      setPlay(false);
+      return () => {
+        setPlay(true);
+      };
+    }, []),
+  );
+
+  console.log(play, 'play');
 
   return (
-    <View style={styles.conatiner}>
-      <VideoSection item={props.item} play={props.play} />
-      <BottomSheetScrollView
+    <View
+      style={[
+        styles.conatiner,
+        {
+          paddingTop: insets.top + 20,
+          paddingBottom: insets.bottom,
+        },
+      ]}
+    >
+      <VideoSection item={props.item} play={play} />
+      <ScrollView
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -77,12 +99,12 @@ const VideoSheet = (props: Props) => {
             },
           }}
         />
-      </BottomSheetScrollView>
-        <Button
-          title="Close"
-          onPress={props.onClose}
-          style={[styles.closeButton, {bottom:insets.bottom + wp(6)}]}
-        />
+      </ScrollView>
+      {/* <Button
+        title="Close"
+        onPress={props.onClose}
+        style={[styles.closeButton, { bottom: insets.bottom + wp(6) }]}
+      /> */}
     </View>
   );
 };
@@ -92,7 +114,7 @@ export default VideoSheet;
 const styles = StyleSheet.create({
   conatiner: {
     backgroundColor: colors.bg,
-    paddingHorizontal: wp(6),
+    padding: wp(6),
     flex: 1,
   },
   subContainer: {

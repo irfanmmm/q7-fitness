@@ -17,8 +17,7 @@ const WelcomeScreen = () => {
 
   return (
     <View
-      style={[styles.container, { paddingTop: insets.top }]}
-      // edges={['top', 'bottom']}
+      style={[styles.container, { paddingBottom:insets.bottom }]}
     >
       <View style={styles.topConatiner}>
         <Image

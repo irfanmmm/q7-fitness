@@ -12,8 +12,6 @@ const VideoSection = ({ item ,play}: { item: any;play:boolean }) => {
     setLoading(false);
   };
 
-  console.log
-  (play)
 
   return (
     <View style={styles.videoArea}>

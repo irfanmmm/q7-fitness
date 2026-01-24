@@ -130,7 +130,7 @@ import { wp } from '../utils/sizes';
 import { colors } from '../utils/colors';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { storage } from '../utils/storage';
-import { useRoute } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/AntDesign';
 
 const STATUS = {
@@ -140,6 +140,7 @@ const STATUS = {
 };
 const RecieptScreen = () => {
   const { params } = useRoute();
+  const navigation = useNavigation();
 
   const handleLogout = () => {
     storage.clearAll();
@@ -177,6 +178,19 @@ const RecieptScreen = () => {
         {STATUS?.[params?.status] ?? params?.status}
       </Text>
       <Text style={styles.description}>{params?.message}</Text>
+      <Pressable onPress={() => navigation.navigate('ProfileScreen' as never)}>
+        <Text
+          style={[
+            styles.description,
+            {
+              color: colors.purple_text,
+            },
+          ]}
+        >
+          Contact us
+        </Text>
+      </Pressable>
+
       <Pressable style={styles.back_homeButton} onPress={handleLogout}>
         <Text style={styles.backButtonTitle}>Back to login</Text>
       </Pressable>
